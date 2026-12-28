@@ -56,6 +56,25 @@ jobs:
           p.write_text(s, encoding="utf-8")
           EOF
 
+          if [ -f icon.png ]; then
+            sudo apt-get update -y && sudo apt-get install -y imagemagick
+            SRC="icon.png"
+            if ! file "$SRC" | grep -qiE 'PNG image|JPEG image'; then
+              echo "icon.png rasm formatida emas, o'tkazib yuborildi"
+            else
+              convert "$SRC" -resize 512x512^ -gravity center -extent 512x512 /tmp/icon_512.png
+              for pair in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+                d="${pair%%:*}"
+                sz="${pair##*:}"
+                out="android/app/src/main/res/mipmap-${d}"
+                mkdir -p "$out"
+                convert /tmp/icon_512.png -resize "${sz}x${sz}" "$out/ic_launcher.png"
+                convert /tmp/icon_512.png -resize "${sz}x${sz}" "$out/ic_launcher_round.png"
+                convert /tmp/icon_512.png -resize "${sz}x${sz}" "$out/ic_launcher_foreground.png"
+              done
+            fi
+          fi
+
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
