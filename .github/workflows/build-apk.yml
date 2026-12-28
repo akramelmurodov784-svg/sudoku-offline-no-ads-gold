@@ -1,0 +1,67 @@
+name: Build Test APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Build APK
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          npm init -y
+          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+
+          mkdir -p www
+          cp index.html www/index.html
+          [ -f icon.png ] && cp icon.png www/icon.png || true
+          [ -f privacy-policy.html ] && cp privacy-policy.html www/privacy-policy.html || true
+
+          cat <<'EOF' > capacitor.config.json
+          {
+            "appId": "com.akramelmurodov784.sudokuofflinegold",
+            "appName": "Sudoku Offline: No Ads Gold",
+            "webDir": "www"
+          }
+          EOF
+
+          npx cap add android
+          npx cap copy android
+
+          python3 - <<'EOF'
+          from pathlib import Path
+          import re
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text(encoding="utf-8")
+          if 'android:screenOrientation=' in s:
+              s = re.sub(r'android:screenOrientation="[^"]+"', 'android:screenOrientation="portrait"', s)
+          else:
+              s = re.sub(r'(<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*)(>)', r'\1 android:screenOrientation="portrait"\2', s)
+          p.write_text(s, encoding="utf-8")
+          EOF
+
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sudoku-gold-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
