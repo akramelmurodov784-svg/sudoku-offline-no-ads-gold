@@ -21,6 +21,9 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Setup Android SDK 36
+        uses: android-actions/setup-android@v3
+
       - name: Build Android Project
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
@@ -43,29 +46,56 @@ jobs:
 
           npx cap add android
           npx cap copy android
-          sed -i 's/minSdkVersion = 23/minSdkVersion = 24/' android/variables.gradle
-          sed -i 's/minSdkVersion 23/minSdkVersion 24/' android/app/build.gradle
-          sed -i 's/compileSdkVersion = [0-9]*/compileSdkVersion = 36/' android/variables.gradle
-          sed -i 's/targetSdkVersion = [0-9]*/targetSdkVersion = 36/' android/variables.gradle
-          sed -i 's/compileSdk [0-9]*/compileSdk 36/' android/app/build.gradle
-          sed -i 's/targetSdk [0-9]*/targetSdk 36/' android/app/build.gradle
+
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" || true
 
           python3 - <<'EOF'
           from pathlib import Path
           import re
+
+          targets = [
+              Path("android/variables.gradle"),
+              Path("android/app/build.gradle"),
+              Path("android/app/build.gradle.kts"),
+          ]
+
+          for p in targets:
+              if not p.exists():
+                  continue
+              s = p.read_text(encoding="utf-8")
+              s = re.sub(r'(minSdkVersion\s*=\s*)\d+', r'\g<1>24', s)
+              s = re.sub(r'(minSdk\s*=\s*)\d+', r'\g<1>24', s)
+              s = re.sub(r'(\bminSdk\s+)\d+', r'\g<1>24', s)
+
+              s = re.sub(r'(compileSdkVersion\s*=\s*)\d+', r'\g<1>36', s)
+              s = re.sub(r'(compileSdk\s*=\s*)\d+', r'\g<1>36', s)
+              s = re.sub(r'(\bcompileSdk\s+)\d+', r'\g<1>36', s)
+
+              s = re.sub(r'(targetSdkVersion\s*=\s*)\d+', r'\g<1>36', s)
+              s = re.sub(r'(targetSdk\s*=\s*)\d+', r'\g<1>36', s)
+              s = re.sub(r'(\btargetSdk\s+)\d+', r'\g<1>36', s)
+
+              p.write_text(s, encoding="utf-8")
+          EOF
+
+          python3 - <<'EOF'
+          from pathlib import Path
+          import re
+
           p = Path("android/app/src/main/AndroidManifest.xml")
-          s = p.read_text(encoding="utf-8")
-          if 'android:screenOrientation=' in s:
-              s = re.sub(r'android:screenOrientation="[^"]*"', 'android:screenOrientation="portrait"', s)
-          else:
-              s = re.sub(r'(<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*)(>)', r'\1 android:screenOrientation="portrait"\2', s)
-          p.write_text(s, encoding="utf-8")
+          if p.exists():
+              s = p.read_text(encoding="utf-8")
+              if 'android:screenOrientation=' in s:
+                  s = re.sub(r'android:screenOrientation="[^"]*"', 'android:screenOrientation="portrait"', s)
+              else:
+                  s = re.sub(r'(<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*)(>)', r'\1 android:screenOrientation="portrait"\2', s)
+              p.write_text(s, encoding="utf-8")
           EOF
 
           if [ -f icon.png ]; then
             sudo apt-get update -y && sudo apt-get install -y imagemagick
             SRC="icon.png"
-            if ! file "$SRC" | grep -qiE 'PNG image|JPEG image'; then
+            if ! file "$SRC" | grep -qIE 'PNG image|JPEG image'; then
               echo "icon.png rasm formatida emas, o'tkazib yuborildi"
             else
               convert "$SRC" -resize 512x512^ -gravity center -extent 512x512 /tmp/icon_512.png
@@ -83,6 +113,7 @@ jobs:
 
       - name: Decode Keystore
         run: |
+          mkdir -p android/app
           echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '\r\n ' > /tmp/keystore.b64
           base64 -d /tmp/keystore.b64 > android/app/release.keystore
 
