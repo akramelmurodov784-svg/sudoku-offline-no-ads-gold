@@ -79,6 +79,8 @@ jobs:
           python3 - <<'EOF'
           from pathlib import Path
           import re
+          s = re.sub(r'(versionCode\s*=?\s*)\d+', r'\g<1>2', s)
+          s = re.sub(r'(versionName\s*=?\s*)"[^"]*"', r'\g<1>"1.0.1"', s)
 
           p = Path("android/app/src/main/AndroidManifest.xml")
           if p.exists():
