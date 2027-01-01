@@ -43,8 +43,8 @@ jobs:
 
           npx cap add android
           npx cap copy android
-      sed -i 's/minSdkVersion = 23/minSdkVersion = 24/' android/variables.gradle
-      sed -i 's/minSdkVersion 23/minSdkVersion 24/' android/app/build.gradle
+          sed -i 's/minSdkVersion = 23/minSdkVersion = 24/' android/variables.gradle
+          sed -i 's/minSdkVersion 23/minSdkVersion 24/' android/app/build.gradle
 
           python3 - <<'EOF'
           from pathlib import Path
