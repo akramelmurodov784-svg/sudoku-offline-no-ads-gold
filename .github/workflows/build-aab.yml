@@ -21,9 +21,6 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK 36
-        uses: android-actions/setup-android@v3
-
       - name: Build Android Project
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
@@ -47,7 +44,8 @@ jobs:
           npx cap add android
           npx cap copy android
 
-          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" || true
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0" || true
 
           python3 - <<'EOF'
           from pathlib import Path
